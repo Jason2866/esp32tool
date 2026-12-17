@@ -46,6 +46,7 @@ import {
   ESP_READ_FLASH,
   CHIP_ERASE_TIMEOUT,
   FLASH_READ_TIMEOUT,
+  SERIAL_BUFFER_SIZE,
   timeoutPerMb,
   ESP_ROM_BAUD,
   USB_JTAG_SERIAL_PID,
@@ -2822,7 +2823,7 @@ export class ESPLoader extends EventTarget {
 
       await this.closeSerialPort();
 
-      await this.port.open({ baudRate: baud });
+      await this.port.open({ baudRate: baud, bufferSize: SERIAL_BUFFER_SIZE });
       this.connected = true;
 
       await this.flushSerialBuffers();
@@ -4182,7 +4183,10 @@ export class ESPLoader extends EventTarget {
       // Open the port
       this.logger.debug("Opening port...");
       try {
-        await this.port.open({ baudRate: ESP_ROM_BAUD });
+        await this.port.open({
+          baudRate: ESP_ROM_BAUD,
+          bufferSize: SERIAL_BUFFER_SIZE,
+        });
         this.connected = true;
         this.currentBaudRate = ESP_ROM_BAUD;
       } catch (err) {
@@ -4315,7 +4319,10 @@ export class ESPLoader extends EventTarget {
       // Open the port
       this.logger.debug("Opening port...");
       try {
-        await this.port.open({ baudRate: ESP_ROM_BAUD });
+        await this.port.open({
+          baudRate: ESP_ROM_BAUD,
+          bufferSize: SERIAL_BUFFER_SIZE,
+        });
         this.connected = true;
         this.currentBaudRate = ESP_ROM_BAUD;
       } catch (err) {
@@ -4521,7 +4528,10 @@ export class ESPLoader extends EventTarget {
     this.__totalBytesRead = 0;
 
     this.logger.debug("Opening bootloader port at 115200...");
-    await this.port.open({ baudRate: ESP_ROM_BAUD });
+    await this.port.open({
+      baudRate: ESP_ROM_BAUD,
+      bufferSize: SERIAL_BUFFER_SIZE,
+    });
     this.connected = true;
     this.currentBaudRate = ESP_ROM_BAUD;
 
@@ -4720,7 +4730,11 @@ export class ESPLoader extends EventTarget {
       CHUNK_SIZE = 0x40 * 0x1000;
     }
 
-    let allData = new Uint8Array(0);
+    // Preallocate the result buffer: growing it per chunk copies the whole
+    // result each time (O(n^2)) and causes GC stalls that starve the serial
+    // read loop on large reads.
+    const allData = new Uint8Array(size);
+    let allDataLength = 0;
     let currentAddr = addr;
     let remainingSize = size;
 
@@ -4733,7 +4747,8 @@ export class ESPLoader extends EventTarget {
 
       // Retry loop for this chunk
       while (!chunkSuccess && retryCount <= MAX_RETRIES) {
-        let resp = new Uint8Array(0);
+        const resp = new Uint8Array(chunkSize);
+        let respLength = 0;
 
         try {
           // Only log on first attempt or retries
@@ -4798,7 +4813,7 @@ export class ESPLoader extends EventTarget {
             throw new Error("Failed to read memory: " + res);
           }
 
-          while (resp.length < chunkSize) {
+          while (respLength < chunkSize) {
             // Read a SLIP packet
             let packet: number[];
             try {
@@ -4806,7 +4821,7 @@ export class ESPLoader extends EventTarget {
             } catch (err) {
               if (err instanceof SlipReadError) {
                 this.logger.debug(
-                  `${err.message} at byte 0x${resp.length.toString(16)}`,
+                  `${err.message} at byte 0x${respLength.toString(16)}`,
                 );
 
                 // Send a 1-byte SLIP frame to abort the stub's read operation.
@@ -4828,7 +4843,7 @@ export class ESPLoader extends EventTarget {
                 await this.drainInputBuffer(200);
 
                 // If we've read all the data we need, break
-                if (resp.length >= chunkSize) {
+                if (respLength >= chunkSize) {
                   break;
                 }
               }
@@ -4836,19 +4851,24 @@ export class ESPLoader extends EventTarget {
             }
 
             if (packet && packet.length > 0) {
-              const packetData = new Uint8Array(packet);
-
-              // Append to response
-              const newResp = new Uint8Array(resp.length + packetData.length);
-              newResp.set(resp);
-              newResp.set(packetData, resp.length);
-              resp = newResp;
+              // Append to response (preallocated, no reallocation per packet)
+              const copyLength = Math.min(
+                packet.length,
+                chunkSize - respLength,
+              );
+              resp.set(
+                copyLength === packet.length
+                  ? packet
+                  : packet.slice(0, copyLength),
+                respLength,
+              );
+              respLength += copyLength;
 
               // Send ACK after every packet (mirrors Python esptool behaviour).
               // The stub (legacy approach) uses ACK count for flow-control; sending
               // after each packet keeps the pipeline flowing without overwhelming
               // the USB buffer.
-              const ackData = pack("<I", resp.length);
+              const ackData = pack("<I", respLength);
               const slipEncodedAck = slipEncode(ackData);
               await this.writeToStream(slipEncodedAck);
             }
@@ -4868,21 +4888,17 @@ export class ESPLoader extends EventTarget {
           }
 
           // Chunk read successfully - append to all data
-          const newAllData = new Uint8Array(allData.length + resp.length);
-          newAllData.set(allData);
-          newAllData.set(resp, allData.length);
-          allData = newAllData;
+          allData.set(resp, allDataLength);
+          allDataLength += respLength;
 
           chunkSuccess = true;
 
           const chunkDuration = Date.now() - chunkStartTime;
-          const speedKBs = (
-            resp.length /
-            1024 /
-            (chunkDuration / 1000)
-          ).toFixed(1);
+          const speedKBs = (respLength / 1024 / (chunkDuration / 1000)).toFixed(
+            1,
+          );
           this.logger.debug(
-            `Chunk read took ${chunkDuration} ms (${resp.length} bytes, ${speedKBs} KB/s)`,
+            `Chunk read took ${chunkDuration} ms (${respLength} bytes, ${speedKBs} KB/s)`,
           );
 
           // ADAPTIVE SPEED ADJUSTMENT: Only for CDC devices
@@ -5022,14 +5038,14 @@ export class ESPLoader extends EventTarget {
 
       // Update progress (use empty array since we already appended to allData)
       if (onPacketReceived) {
-        onPacketReceived(new Uint8Array(chunkSize), allData.length, size);
+        onPacketReceived(new Uint8Array(chunkSize), allDataLength, size);
       }
 
       currentAddr += chunkSize;
       remainingSize -= chunkSize;
 
       this.logger.debug(
-        `Total progress: 0x${allData.length.toString(16)} from 0x${size.toString(16)} bytes`,
+        `Total progress: 0x${allDataLength.toString(16)} from 0x${size.toString(16)} bytes`,
       );
     }
 
