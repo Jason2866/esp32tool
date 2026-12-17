@@ -230,6 +230,7 @@ interface WebUSBSerialPort extends SerialPort {
 }
 
 import { USB_SERIAL_CHIPS, serialPortFilters } from "./util/usb-chips";
+import { md5 } from "./util/md5";
 export { USB_SERIAL_CHIPS, serialPortFilters };
 
 export class ESPLoader extends EventTarget {
@@ -4874,17 +4875,30 @@ export class ESPLoader extends EventTarget {
             }
           }
 
-          // The stub sends a 16-byte MD5 hash after every chunk.
-          // Read and discard it so it doesn't corrupt the next command response.
+          // The stub sends a 16-byte MD5 digest of the chunk after the data.
+          // Verify it: a lost or corrupted byte must not be returned silently.
+          // Any failure throws SlipReadError so the chunk is re-read.
+          let digest: number[];
           try {
-            const digest = await this.readPacket(flashReadTimeout);
-            if (digest.length !== 16) {
-              this.logger.error(
-                `Expected 16-byte readFlash MD5 digest, got ${digest.length} bytes`,
-              );
-            }
+            digest = await this.readPacket(flashReadTimeout);
           } catch (err) {
-            this.logger.error(`Failed to read readFlash digest: ${err}`);
+            await this.drainInputBuffer(200);
+            throw new SlipReadError(
+              `Failed to read MD5 digest at 0x${currentAddr.toString(16)}: ${err instanceof Error ? err.message : err}`,
+            );
+          }
+          if (digest.length !== 16) {
+            await this.drainInputBuffer(200);
+            throw new SlipReadError(
+              `Expected 16-byte MD5 digest at 0x${currentAddr.toString(16)}, got ${digest.length} bytes`,
+            );
+          }
+          const expectedMd5 = hexFormatter(digest);
+          const actualMd5 = hexFormatter(Array.from(md5(resp)));
+          if (expectedMd5 !== actualMd5) {
+            const msg = `MD5 mismatch at 0x${currentAddr.toString(16)} (device ${expectedMd5}, received ${actualMd5})`;
+            this.logger.debug(msg);
+            throw new SlipReadError(msg);
           }
 
           // Chunk read successfully - append to all data
