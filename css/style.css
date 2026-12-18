@@ -297,32 +297,6 @@ body.mobile-device .console-container {
   user-select: text;
 }
 
-/* Legacy element defaults the terminal (serial console + Improv Wi-Fi
-   dialog) was designed against. Kept so the terminal looks exactly as before. */
-:where(.console-container, .improv-overlay)
-  :where(input, select, button, label) {
-  font-weight: 600;
-  outline: none;
-}
-
-:where(.console-container, .improv-overlay) button {
-  height: 25px;
-  font-size: 16px;
-  border-radius: 15px;
-  padding-left: 20px;
-  padding-right: 20px;
-  border-width: 2px;
-}
-
-body.no-hover :where(.console-container, .improv-overlay) *:hover {
-  background-color: inherit !important;
-  color: inherit !important;
-  border-color: inherit !important;
-  opacity: inherit !important;
-  transform: none !important;
-  box-shadow: inherit !important;
-}
-
 /* ---------- Controls ---------- */
 
 :where(
@@ -2560,7 +2534,7 @@ pre.nvs-issue {
 }
 
 /* ==========================================================================
-   Serial console (terminal) – unchanged
+   Serial console (terminal)
    ========================================================================== */
 
 /* Console Container Styling */
@@ -2571,7 +2545,7 @@ pre.nvs-issue {
   right: 0;
   bottom: 0;
   z-index: 1001; /* Above header and main content */
-  background-color: #1c1c1c;
+  background-color: #07090d;
   margin: 0;
   padding: 0;
 }
@@ -2606,6 +2580,404 @@ body.console-active #notSupported {
 body.console-active .main {
   padding-top: 0 !important;
   overflow: hidden !important;
+}
+
+/* ---------- Terminal look ----------
+   The console (js/console.js, js/util/console-color.js) and the Improv
+   Wi-Fi dialog (js/improv.js) inject their own <style>. These rules only
+   restyle them (one class more specific, so they win); markup, behaviour
+   and ANSI output colors stay untouched. The terminal is always dark. */
+
+.console-container,
+.improv-overlay {
+  color-scheme: dark;
+}
+
+.console-container .esp32tool-console-wrapper {
+  font-family: var(--mono);
+  color: #d6dbe4;
+  background-color: #07090d;
+}
+
+/* Toolbar */
+.console-container .esp32tool-console-header {
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 52px;
+  padding: 8px max(14px, env(safe-area-inset-right)) 8px
+    max(14px, env(safe-area-inset-left));
+  padding-top: calc(8px + env(safe-area-inset-top));
+  background-color: #12161e;
+  border-bottom: 1px solid #232a37;
+}
+
+.console-container .esp32tool-console-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 650;
+  color: #e6e9ef;
+}
+
+.console-container .esp32tool-console-header h3::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+}
+
+.console-container .esp32tool-console-controls {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.console-container .esp32tool-console-controls button,
+.console-container .esp32tool-console-controls button:hover {
+  height: 30px;
+  padding: 0 12px;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e6e9ef;
+  background-color: #202634;
+  border: 1px solid #313a4b;
+  border-radius: 7px;
+  outline: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.console-container .esp32tool-console-controls #console-improv-btn,
+.console-container .esp32tool-console-controls #console-improv-btn:hover {
+  color: #38bdf8;
+  background-color: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.console-container .esp32tool-console-controls #console-reset-btn,
+.console-container .esp32tool-console-controls #console-reset-btn:hover {
+  color: #fbbf24;
+  background-color: rgba(251, 191, 36, 0.1);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+@media (hover: hover) {
+  .console-container .esp32tool-console-controls button:hover {
+    background-color: #181d27;
+    border-color: #5f6a7d;
+  }
+
+  .console-container .esp32tool-console-controls #console-improv-btn:hover {
+    color: #04131c;
+    background-color: #38bdf8;
+    border-color: #38bdf8;
+  }
+
+  .console-container .esp32tool-console-controls #console-reset-btn:hover {
+    color: #1a1204;
+    background-color: #fbbf24;
+    border-color: #fbbf24;
+  }
+}
+
+.console-container .esp32tool-console-controls button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Output */
+.console-container .log {
+  padding: 14px max(16px, env(safe-area-inset-right)) 14px
+    max(16px, env(safe-area-inset-left));
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #c7cfdb;
+  background-color: #07090d;
+  scrollbar-width: thin;
+  scrollbar-color: #313a4b transparent;
+}
+
+.console-container .log::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.console-container .log::-webkit-scrollbar-thumb {
+  background: #313a4b;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.console-container .log .log-reverse {
+  background: #c7cfdb;
+  color: #07090d;
+}
+
+/* Input line */
+.console-container .esp32tool-console-form {
+  min-height: 48px;
+  padding: 0 max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    max(16px, env(safe-area-inset-left));
+  background-color: #12161e;
+  border-top: 1px solid #232a37;
+}
+
+.console-container .esp32tool-console-form::before {
+  content: "›";
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.console-container .esp32tool-console-input {
+  margin: 6px 4px 6px 8px;
+  padding: 8px 4px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 400;
+  color: #e6e9ef;
+  background-color: transparent;
+  caret-color: #38bdf8;
+}
+
+.console-container .esp32tool-console-input::placeholder {
+  color: #5f6a7d;
+}
+
+@media (pointer: coarse) {
+  .console-container .esp32tool-console-controls button {
+    height: 36px;
+  }
+
+  .console-container .esp32tool-console-input {
+    font-size: 16px; /* prevents zoom-on-focus on mobile browsers */
+  }
+}
+
+/* Improv Wi-Fi dialog */
+.improv-overlay {
+  padding: 16px;
+  background: rgba(4, 6, 10, 0.72);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.improv-overlay .improv-dialog {
+  min-width: 0;
+  width: 100%;
+  max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
+  font-family: var(--font);
+  color: #e6e9ef;
+  background: #12161e;
+  border: 1px solid #313a4b;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  animation: modalSlideIn 0.22s ease-out;
+}
+
+.improv-overlay .improv-dialog-header {
+  padding: 16px 20px;
+  background: #12161e;
+  border-bottom: 1px solid #232a37;
+}
+
+.improv-overlay .improv-dialog-header h3 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.improv-overlay .improv-dialog-close,
+.improv-overlay .improv-dialog-close:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: #8f99ab;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+}
+
+@media (hover: hover) {
+  .improv-overlay .improv-dialog-close:hover {
+    color: #e6e9ef;
+    background: #202634;
+  }
+}
+
+.improv-overlay .improv-status {
+  color: #8f99ab;
+}
+
+.improv-overlay .improv-spinner {
+  border-color: #313a4b;
+  border-top-color: #38bdf8;
+}
+
+.improv-overlay .improv-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #5f6a7d;
+}
+
+.improv-overlay .improv-info-grid {
+  padding: 12px 14px;
+  background: #181d27;
+  border: 1px solid #232a37;
+  border-radius: 10px;
+}
+
+.improv-overlay .improv-info-label {
+  color: #8f99ab;
+}
+
+.improv-overlay .improv-info-value {
+  color: #e6e9ef;
+}
+
+.improv-overlay .improv-state-badge {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.improv-overlay .improv-state-ready {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.improv-overlay .improv-state-provisioning {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.improv-overlay .improv-state-provisioned {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.improv-overlay .improv-actions {
+  gap: 10px;
+}
+
+.improv-overlay .improv-btn,
+.improv-overlay .improv-btn:hover:not(:disabled) {
+  height: auto;
+  min-height: 44px;
+  padding: 14px 18px;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  color: #e6e9ef;
+  background: #202634;
+  border: 1px solid #313a4b;
+  border-radius: 10px;
+  outline: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.improv-overlay .improv-btn-primary,
+.improv-overlay .improv-btn-primary:hover:not(:disabled) {
+  color: #04131c;
+  background: #38bdf8;
+  border-color: #38bdf8;
+}
+
+@media (hover: hover) {
+  .improv-overlay .improv-btn:hover:not(:disabled) {
+    background: #181d27;
+    border-color: #5f6a7d;
+  }
+
+  .improv-overlay .improv-btn-primary:hover:not(:disabled) {
+    background: #67cdfa;
+    border-color: #67cdfa;
+  }
+}
+
+.improv-overlay .improv-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.improv-overlay .improv-btn-text small {
+  font-weight: 400;
+  color: #8f99ab;
+}
+
+.improv-overlay .improv-btn-primary .improv-btn-text small {
+  color: rgba(4, 19, 28, 0.7);
+}
+
+.improv-overlay .improv-wifi-form label {
+  font-weight: 500;
+  color: #8f99ab;
+}
+
+.improv-overlay .improv-wifi-form input,
+.improv-overlay .improv-wifi-form select {
+  height: 40px;
+  padding: 0 12px;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 400;
+  color: #e6e9ef;
+  background: #181d27;
+  border: 1px solid #313a4b;
+  border-radius: 7px;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.improv-overlay .improv-wifi-form input:focus,
+.improv-overlay .improv-wifi-form select:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+}
+
+.improv-overlay .improv-error {
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 10px;
+}
+
+.improv-overlay .improv-success {
+  color: #a7f3d0;
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 10px;
+}
+
+@media (pointer: coarse) {
+  .improv-overlay .improv-wifi-form input,
+  .improv-overlay .improv-wifi-form select {
+    height: 44px;
+    font-size: 16px;
+  }
 }
 
 /* ========== Hex Editor Container ========== */

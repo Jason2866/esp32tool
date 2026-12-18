@@ -3,15 +3,3 @@
 :root {
   color-scheme: dark;
 }
-
-/* Legacy control colors the terminal (serial console + Improv dialog)
-   was designed against in dark mode. */
-:where(.console-container, .improv-overlay) :where(input, select, button) {
-  background-color: #333;
-  color: #fff;
-}
-
-:where(.console-container, .improv-overlay) input {
-  background-color: #fff;
-  color: #333;
-}

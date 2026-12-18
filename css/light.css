@@ -78,10 +78,3 @@ body {
   background: #d5dbe5;
   border-color: #c5cdd9;
 }
-
-/* Legacy control colors the terminal (serial console + Improv dialog)
-   was designed against in light mode. */
-:where(.console-container, .improv-overlay) :where(input, select, button) {
-  background-color: #fff;
-  color: #000;
-}
