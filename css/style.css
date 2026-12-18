@@ -1813,6 +1813,13 @@ body.is-connected .btn-connect {
   padding: 0 22px;
 }
 
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* File viewer */
 .file-viewer-content {
   display: flex;

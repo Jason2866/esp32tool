@@ -549,7 +549,13 @@ export class ESPLoader extends EventTarget {
     };
   }
 
-  async initialize() {
+  /**
+   * @param options.noReset - Do not reset the chip, only sync with it
+   *   (esptool --before no-reset). For a chip that already waits in download
+   *   mode on a native USB-OTG port (e.g. ESP32-S2), where any reset makes the
+   *   device re-enumerate and boot into its firmware.
+   */
+  async initialize(options: { noReset?: boolean } = {}) {
     if (!this._parent) {
       this.__inputBuffer = [];
       this.__inputBufferReadIndex = 0;
@@ -588,8 +594,12 @@ export class ESPLoader extends EventTarget {
       this.readLoop();
     }
 
-    // Try to connect with different reset strategies
-    await this.connectWithResetStrategies();
+    if (options.noReset) {
+      await this.connectWithoutReset();
+    } else {
+      // Try to connect with different reset strategies
+      await this.connectWithResetStrategies();
+    }
 
     // Detect chip type
     await this.detectChip();
@@ -1062,7 +1072,14 @@ export class ESPLoader extends EventTarget {
             failedStream = stream;
             continue;
           }
-          this.logger.error(`Serial read error: ${err}`);
+          if (this._isESP32S2NativeUSB && !this._initializationSucceeded) {
+            // Expected: the S2 restarts and comes back as a new USB port
+            this.logger.log(
+              "USB port closed - the device is restarting with a new port",
+            );
+          } else {
+            this.logger.error(`Serial read error: ${err}`);
+          }
           break;
         } finally {
           if (reader) {
@@ -1426,6 +1443,17 @@ export class ESPLoader extends EventTarget {
   private isWebUSB(): boolean {
     // WebUSBSerial class has isWebUSB flag - this is the most reliable check
     return (this.port as WebUSBSerialPort).isWebUSB === true;
+  }
+
+  /**
+   * @name connectWithoutReset
+   * Sync with a chip that already waits in download mode, without toggling
+   * DTR/RTS (no reset)
+   */
+  async connectWithoutReset() {
+    this.logger.debug("Connecting without reset (no-reset)");
+    await this.sync();
+    this.logger.debug("Connected without reset");
   }
 
   /**
@@ -2693,7 +2721,34 @@ export class ESPLoader extends EventTarget {
     return 26;
   }
 
+  /**
+   * @name isUsbOtgCdc
+   * True for a native USB-OTG CDC port (ROM or TinyUSB, e.g. ESP32-S2):
+   * Espressif VID, but not the USB-Serial/JTAG peripheral (PID 0x1001).
+   * Such a port ignores the baud rate (data always runs at USB speed), and
+   * closing/reopening it makes the chip drop off the USB bus.
+   */
+  public isUsbOtgCdc(): boolean {
+    const port = this._parent ? this._parent.port : this.port;
+    const info = port?.getInfo?.();
+    return (
+      !!info &&
+      info.usbVendorId === 0x303a &&
+      info.usbProductId !== USB_JTAG_SERIAL_PID
+    );
+  }
+
   async setBaudrate(baud: number) {
+    // USB-OTG CDC: a baud rate change would close and reopen the port, which
+    // makes the device re-enumerate ("The device has been lost"). The rate
+    // has no effect on these ports, so keep the port and the tracked rate.
+    if (this.isUsbOtgCdc()) {
+      this.logger.debug(
+        `USB-OTG CDC port: baud rate ${baud} not applied (runs at USB speed)`,
+      );
+      return;
+    }
+
     const chipFamily = this._parent ? this._parent.chipFamily : this.chipFamily;
 
     if (!this.IS_STUB && chipFamily === CHIP_FAMILY_ESP32C5) {
