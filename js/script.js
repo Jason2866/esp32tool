@@ -297,6 +297,10 @@ const butHexEditor = document.getElementById("butHexEditor");
 const hexeditorContainer = document.getElementById("hexeditor-container");
 const butNVSEditor = document.getElementById("butNVSEditor");
 const nvseditorContainer = document.getElementById("nvseditor-container");
+const headerEl = document.querySelector(".header");
+const butSettings = document.getElementById("butSettings");
+const connStatus = document.getElementById("connStatus");
+const connStatusText = document.getElementById("connStatusText");
 
 // NVS and partition table layout constants
 const PARTITION_TABLE_OFFSET = 0x8000;
@@ -304,6 +308,7 @@ const PARTITION_TABLE_SIZE = 0x1000;
 
 let currentViewedFile = null;
 let currentViewedFileData = null;
+let restoreFileViewerFocus = null; // Restores focus when the file viewer closes
 
 // Mobile detection
 function isMobileDevice() {
@@ -525,6 +530,16 @@ document.addEventListener("DOMContentLoaded", () => {
     logMsg("Debug mode " + (v ? "enabled" : "disabled")),
   );
   bindCheckboxSetting(showLog, "showlog", () => updateLogVisibility());
+  if (butSettings && headerEl) {
+    butSettings.addEventListener("click", () => {
+      const open = headerEl.classList.toggle("settings-open");
+      butSettings.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  // Keep main content offset in sync with the (fixed) header height
+  if (headerEl && "ResizeObserver" in window) {
+    new ResizeObserver(() => updateMainPadding()).observe(headerEl);
+  }
   window.addEventListener("error", function (event) {
     console.log("Got an uncaught error: ", event.error);
   });
@@ -955,11 +970,12 @@ async function clickConnect() {
       const modal = document.getElementById("esp32s2Modal");
       const reconnectBtn = document.getElementById("butReconnectS2");
 
-      modal.classList.remove("hidden");
+      const restoreFocus = showDialog(modal, reconnectBtn);
 
       // Handle reconnect button click
       const handleReconnect = async () => {
         modal.classList.add("hidden");
+        restoreFocus();
         reconnectBtn.removeEventListener("click", handleReconnect);
 
         logMsg("Requesting new device selection...");
@@ -1105,6 +1121,22 @@ async function requestPort() {
 }
 
 /**
+ * @name showDialog
+ * Show a modal dialog and move keyboard focus into it.
+ * Returns a function that puts focus back where it was before.
+ */
+function showDialog(modal, focusTarget) {
+  const previousFocus = document.activeElement;
+  modal.classList.remove("hidden");
+  focusTarget?.focus?.();
+  return () => {
+    if (previousFocus && document.contains(previousFocus)) {
+      previousFocus.focus?.();
+    }
+  };
+}
+
+/**
  * @name showS2Modal
  * Show the ESP32-S2 modal with given title/text and return a Promise
  * that resolves when the user clicks the reconnect button.
@@ -1117,11 +1149,12 @@ function showS2Modal(title, text) {
     const modalText = modal.querySelector("p");
     if (modalTitle) modalTitle.textContent = title;
     if (modalText) modalText.textContent = text;
-    modal.classList.remove("hidden");
+    const restoreFocus = showDialog(modal, reconnectBtn);
     reconnectBtn.addEventListener(
       "click",
       () => {
         modal.classList.add("hidden");
+        restoreFocus();
         resolve();
       },
       { once: true },
@@ -1576,6 +1609,7 @@ async function closeConsole() {
  */
 function updateLogVisibility() {
   const logControls = document.querySelector(".log-controls");
+  appDiv.classList.toggle("log-visible", showLog.checked);
 
   if (showLog.checked) {
     log.classList.remove("hidden");
@@ -1642,8 +1676,12 @@ function updateMainPadding() {
     }
 
     const headerHeight = header.offsetHeight;
-    // Add small buffer (10px) for better spacing
-    main.style.paddingTop = headerHeight + 10 + "px";
+    document.documentElement.style.setProperty(
+      "--header-h",
+      headerHeight + "px",
+    );
+    // Add a small buffer for better spacing
+    main.style.paddingTop = headerHeight + 16 + "px";
   });
 }
 
@@ -2806,6 +2844,26 @@ function toggleUIConnected(connected) {
     document.body.classList.remove("nvseditor-active");
   }
   butConnect.textContent = lbl;
+  updateConnectionStatus(connected);
+}
+
+/**
+ * @name updateConnectionStatus
+ * Update the connection status pill in the header
+ */
+function updateConnectionStatus(connected) {
+  document.body.classList.toggle("is-connected", connected);
+  if (!connStatus || !connStatusText) return;
+  connStatus.classList.toggle("is-connected", connected);
+  if (connected) {
+    const parts = [currentChipName || "Connected"];
+    if (currentMacAddr) parts.push(currentMacAddr);
+    connStatusText.textContent = parts.join(" · ");
+    connStatus.title = connStatusText.textContent;
+  } else {
+    connStatusText.textContent = "Not connected";
+    connStatus.title = "";
+  }
 }
 
 function loadAllSettings() {
@@ -2823,7 +2881,7 @@ function loadAllSettings() {
   // Load all saved settings or defaults
   autoscroll.checked = loadSetting("autoscroll", true);
   baudRateSelect.value = loadSetting("baudrate", 2000000);
-  darkMode.checked = loadSetting("darkmode", false);
+  darkMode.checked = loadSetting("darkmode", true);
   debugMode.checked = loadSetting("debugmode", false);
   showLog.checked = loadSetting("showlog", false);
   consoleSwitch.checked = loadSetting("console", false);
@@ -4144,7 +4202,7 @@ async function viewLittleFSFile(path) {
     switchViewerTab("text");
 
     // Show modal
-    fileViewerModal.classList.remove("hidden");
+    restoreFileViewerFocus = showDialog(fileViewerModal, butDownloadFromViewer);
 
     logMsg(`File "${filename}" loaded successfully`);
   } catch (e) {
@@ -4157,6 +4215,10 @@ async function viewLittleFSFile(path) {
  */
 function closeFileViewer() {
   fileViewerModal.classList.add("hidden");
+  if (restoreFileViewerFocus) {
+    restoreFileViewerFocus();
+    restoreFileViewerFocus = null;
+  }
   currentViewedFile = null;
   currentViewedFileData = null;
 }
@@ -4183,10 +4245,14 @@ function switchViewerTab(mode) {
   if (mode === "text") {
     tabText.classList.add("active");
     tabHex.classList.remove("active");
+    tabText.setAttribute("aria-pressed", "true");
+    tabHex.setAttribute("aria-pressed", "false");
     displayTextView(currentViewedFileData);
   } else {
     tabHex.classList.add("active");
     tabText.classList.remove("active");
+    tabHex.setAttribute("aria-pressed", "true");
+    tabText.setAttribute("aria-pressed", "false");
     displayHexView(currentViewedFileData);
   }
 }

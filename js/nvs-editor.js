@@ -1687,18 +1687,7 @@ export class NVSEditor {
         if (!pre) {
           pre = document.createElement("pre");
           pre.id = paneId;
-          pre.className = "nvs-hex-dump";
-          pre.style.fontFamily =
-            '"SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
-          pre.style.fontSize = "12px";
-          pre.style.background = "#f5f5f5";
-          pre.style.border = "1px solid #e0e0e0";
-          pre.style.borderRadius = "6px";
-          pre.style.padding = "10px";
-          pre.style.maxHeight = "400px";
-          pre.style.overflow = "auto";
-          pre.style.whiteSpace = "pre";
-          pre.style.margin = "8px 0 18px 0";
+          pre.className = "nvs-hex-dump"; // styled in css/style.css
           dialogBody.appendChild(pre);
         }
         // textContent escapes HTML by default

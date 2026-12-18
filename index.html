@@ -6,7 +6,8 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Flash & Read ESP devices using WebSerial and WebUSB" />
-    <meta name="theme-color" content="#1a1a1a" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="color-scheme" content="dark light" />
     <link rel="manifest" href="manifest.json" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -39,6 +40,14 @@
       class="alternate"
       disabled
     />
+    <script>
+      // Apply the saved theme before first paint to avoid a flash
+      try {
+        if (JSON.parse(localStorage.getItem("darkmode")) === false) {
+          document.getElementById("light").disabled = false;
+        }
+      } catch (e) {}
+    </script>
 
     <!-- import the webpage's javascript file -->
     <script type="module">
@@ -76,420 +85,438 @@
       }
     </script>
   </head>
-  <body>
+    <body>
     <header class="header">
-      <div class="header-content">
-        <button id="butConnect" type="button">Connect</button>
-        <label for="baudRate">Baud</label>
-        <select id="baudRate"></select>
-
-        <label for="advanced">Advanced</label>
-        <div class="onoffswitch">
-          <input
-            type="checkbox"
-            name="advanced"
-            class="onoffswitch-checkbox"
-            id="advanced"
-          />
-          <label class="onoffswitch-label" for="advanced">
-            <span class="onoffswitch-inner"></span>
-            <span class="onoffswitch-switch"></span>
-          </label>
-        </div>
-        
-        <label for="showlog">Show Log</label>
-        <div class="onoffswitch">
-          <input
-            type="checkbox"
-            name="showlog"
-            class="onoffswitch-checkbox"
-            id="showlog"
-          />
-          <label class="onoffswitch-label" for="showlog">
-            <span class="onoffswitch-inner"></span>
-            <span class="onoffswitch-switch"></span>
-          </label>
+      <div class="header-content header-main">
+        <div class="brand">
+          <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" rx="2.5" />
+            <rect x="9" y="9" width="6" height="6" rx="1" class="brand-core" />
+            <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
+          </svg>
+          <span class="brand-name">ESP32Tool</span>
         </div>
 
-        <span class="log-controls">
-          <button id="butClear" type="button" class="small-btn">
-            Clear
-          </button>
+        <span id="connStatus" class="conn-status" role="status" aria-live="polite">
+          <span class="conn-dot"></span>
+          <span id="connStatusText">Not connected</span>
         </span>
 
-        <label for="darkmode">Dark</label>
-        <div class="onoffswitch">
-          <input
-            type="checkbox"
-            name="darkmode"
-            class="onoffswitch-checkbox"
-            id="darkmode"
-          />
-          <label class="onoffswitch-label" for="darkmode">
-            <span class="onoffswitch-inner"></span>
-            <span class="onoffswitch-switch"></span>
+        <div class="toggles" id="headerToggles">
+          <label class="switch" for="advanced">
+            <input type="checkbox" name="advanced" id="advanced" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Advanced</span>
+          </label>
+          <label class="switch" for="showlog">
+            <input type="checkbox" name="showlog" id="showlog" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Show Log</span>
+          </label>
+          <label class="switch" for="autoscroll">
+            <input type="checkbox" name="autoscroll" id="autoscroll" checked />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Autoscroll</span>
+          </label>
+          <label class="switch" for="darkmode">
+            <input type="checkbox" name="darkmode" id="darkmode" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Dark</span>
           </label>
         </div>
-        
-        <label for="autoscroll">Autoscroll</label>
-        <div class="onoffswitch">
-          <input
-            type="checkbox"
-            name="autoscroll"
-            class="onoffswitch-checkbox"
-            id="autoscroll"
-            checked
-          />
-          <label class="onoffswitch-label" for="autoscroll">
-            <span class="onoffswitch-inner"></span>
-            <span class="onoffswitch-switch"></span>
-          </label>
+
+        <div class="header-actions">
+          <label for="baudRate" class="sr-only">Baud rate</label>
+          <select id="baudRate" class="baud-select" title="Baud rate"></select>
+          <button id="butConnect" type="button" class="btn btn-primary btn-connect">
+            Connect
+          </button>
+          <button
+            id="butSettings"
+            type="button"
+            class="icon-btn settings-toggle"
+            aria-label="Settings"
+            aria-expanded="false"
+            aria-controls="headerToggles"
+            title="Settings"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+              <circle cx="16" cy="6" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="18" cy="18" r="2" />
+            </svg>
+          </button>
         </div>
       </div>
-      
-      <div class="header-content advanced-row" style="display: none;">
-        <label for="transport">Transport</label>
-        <select id="transport">
-          <option value="auto">Auto</option>
-          <option value="webserial">Web Serial</option>
-          <option value="webusb">WebUSB</option>
-        </select>
-        
-        <label for="chunkSize">Chunk</label>
-        <select id="chunkSize"></select>
-        <label for="blockSize">Block</label>
-        <select id="blockSize"></select>
-        <label for="maxInFlight">MaxInFlight</label>
-        <select id="maxInFlight"></select>
-        
-        <label for="console">Console</label>
-        <div class="onoffswitch">
-          <input
-            type="checkbox"
-            name="console"
-            class="onoffswitch-checkbox"
-            id="console"
-          />
-          <label class="onoffswitch-label" for="console">
-            <span class="onoffswitch-inner"></span>
-            <span class="onoffswitch-switch"></span>
-          </label>
+
+      <div class="header-content advanced-row" style="display: none">
+        <div class="field">
+          <label for="transport">Transport</label>
+          <select id="transport">
+            <option value="auto">Auto</option>
+            <option value="webserial">Web Serial</option>
+            <option value="webusb">WebUSB</option>
+          </select>
         </div>
-        
-        <label for="debugmode">Debug</label>
-        <div class="onoffswitch">
-          <input
-            type="checkbox"
-            name="debugmode"
-            class="onoffswitch-checkbox"
-            id="debugmode"
-          />
-          <label class="onoffswitch-label" for="debugmode">
-            <span class="onoffswitch-inner"></span>
-            <span class="onoffswitch-switch"></span>
+        <div class="field">
+          <label for="chunkSize">Chunk</label>
+          <select id="chunkSize"></select>
+        </div>
+        <div class="field">
+          <label for="blockSize">Block</label>
+          <select id="blockSize"></select>
+        </div>
+        <div class="field">
+          <label for="maxInFlight">MaxInFlight</label>
+          <select id="maxInFlight"></select>
+        </div>
+        <div class="advanced-switches">
+          <label class="switch" for="console">
+            <input type="checkbox" name="console" id="console" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Console</span>
+          </label>
+          <label class="switch" for="debugmode">
+            <input type="checkbox" name="debugmode" id="debugmode" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Debug</span>
           </label>
         </div>
       </div>
     </header>
+
     <main class="main">
       <div id="notSupported" class="notSupported">
-        Sorry, <b>Web Serial</b> or <b>WebUSB</b> is not supported on this device. 
-        Make sure you're running Chrome 89 or later (Desktop) or Chrome 61+ (Android with USB OTG).
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3 2 21h20L12 3zM12 10v5M12 18h0" />
+        </svg>
+        <div>
+          Sorry, <b>Web Serial</b> or <b>WebUSB</b> is not supported on this
+          device. Make sure you're running Chrome 89 or later (Desktop) or
+          Chrome 61+ (Android with USB OTG).
+        </div>
       </div>
+
       <div id="app">
         <div id="console-container" class="console-container hidden"></div>
         <div id="hexeditor-container" class="hexeditor-container hidden"></div>
         <div id="nvseditor-container" class="nvseditor-container hidden"></div>
-        <div id="commands">
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
+
+        <div class="workspace">
+          <section class="welcome card">
+            <div class="welcome-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8zM12 17v5" />
               </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="upload">
-            <label
-              >Offset: 0x
-              <input class="offset" type="text" value="0" />
-            </label>
-            <label class="firmware">
-              <input type="file" accept=".bin" />
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="17"
-                viewbox="0 0 20 17"
-              >
-                <path
-                  d="M10 0l-5.2 4.9h3.3v5.1h3.8v-5.1h3.3l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.1-.2-.2-.2h-3.6l3.4-2.6h-2l-3.2 2.1c-.4.3-.7 1-.6 1.5l.6 3.1c.1.5.7.9 1.2.9h16.3c.6 0 1.1-.4 1.3-.9l.6-3.1c.1-.5-.2-1.2-.7-1.5z"
-                />
-              </svg>
-              <span>Choose a file&hellip;</span>
-            </label>
-            <div class="progress-bar hidden"><div></div></div>
-          </div>
-          <div class="buttons">
-            <button id="butErase" type="button" disabled="disabled">
-              Erase
-            </button>
-            <button id="butProgram" type="button" disabled="disabled">
-              Program
-            </button>
-          </div>
-          <div class="progress-bar hidden indeterminate" id="eraseProgress"><div></div></div>
-          <div class="partition-table">
-            <button id="butReadPartitions" type="button" disabled="disabled">
-              Read Partition Table
-            </button>
-            <button id="butHexEditor" type="button" disabled="disabled">
-              Hex Editor
-            </button>
-            <button id="butNVSEditor" type="button" disabled="disabled">
-              NVS Parser
-            </button>
-            <button id="butDetectFS" type="button" class="hidden">
-              Detect FS and Open Manager
-            </button>
-            <button id="butOpenFSManager" type="button" class="hidden">
-              Open FS Manager
-            </button>
-            <div class="progress-bar hidden" id="partitionProgress">
-              <div></div>
             </div>
-            <div id="partitionList" class="hidden"></div>
-          </div>
-          <div class="read-flash">
-            <div class="progress-bar hidden" id="readProgress"><div></div></div>
-            <div class="read-flash-inputs">
-              <label>
-                Address: 0x
-                <input id="readOffset" type="text" value="0" />
-              </label>
-              <label>
-                Size: 0x
-                <input id="readSize" type="text" value="1000" />
-              </label>
-              <button id="butReadFlash" type="button" disabled="disabled">
-                Read Flash
-              </button>
-            </div>
-          </div>
-        </div>
-        <div id="littlefsManager" class="littlefs-manager hidden">
-          <h3>Filesystem Manager</h3>
-          <div class="littlefs-info">
-            <div class="littlefs-partition-info">
-              <strong>Partition:</strong> <span id="littlefsPartitionName">-</span>
-              <span class="littlefs-size">(<span id="littlefsPartitionSize">-</span>)</span>
-            </div>
-            <div class="littlefs-usage">
-              <div class="usage-bar">
-                <div id="littlefsUsageBar" class="usage-fill" style="width: 0%"></div>
+            <h1>Connect your ESP device</h1>
+            <p class="welcome-sub">
+              Flash firmware, read flash and partitions, browse filesystems and
+              edit NVS right from your browser.
+            </p>
+            <ol class="welcome-steps">
+              <li><span>1</span><div>Plug in your board via USB</div></li>
+              <li><span>2</span><div>Click <b>Connect</b> and pick the port</div></li>
+              <li><span>3</span><div>Flash, read or explore</div></li>
+            </ol>
+            <p class="welcome-chips">
+              ESP32 · S2 · S3 · S31 · C2 · C3 · C5 · C6 · C61 · H2 · H21 · H4 · P4 ·
+              ESP8266
+            </p>
+          </section>
+
+          <div id="commands">
+            <section class="card card-flash">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+                  </svg>
+                  <h2>Flash firmware</h2>
+                </div>
+                <span class="card-hint">Offset (hex) + binary per row</span>
               </div>
-              <div class="usage-text">
-                <span id="littlefsUsageText">Used: 0 B / 0 B (0%)</span>
-                <span id="littlefsDiskVersion" class="disk-version"></span>
+              <div class="upload-list">
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+                <div class="upload">
+                  <label class="input-addon offset-field" title="Flash offset (hex)">
+                    <span class="addon">0x</span>
+                    <input class="offset" type="text" value="0" spellcheck="false" autocomplete="off" aria-label="Flash offset (hex)" />
+                  </label>
+                  <label class="firmware">
+                    <input type="file" accept=".bin" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <span>Choose a file&hellip;</span>
+                  </label>
+                  <div class="progress-bar hidden"><div></div></div>
+                </div>
+              </div>
+              <div class="buttons">
+                <button id="butErase" type="button" class="btn btn-danger" disabled="disabled">
+                  Erase
+                </button>
+                <button id="butProgram" type="button" class="btn btn-primary" disabled="disabled">
+                  Program
+                </button>
+              </div>
+              <div class="progress-bar hidden indeterminate" id="eraseProgress"><div></div></div>
+            </section>
+
+            <section class="card partition-table">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M3 10h18M9 10v10" />
+                  </svg>
+                  <h2>Partitions &amp; tools</h2>
+                </div>
+              </div>
+              <div class="tool-buttons">
+                <button id="butReadPartitions" type="button" class="btn" disabled="disabled">
+                  Read Partition Table
+                </button>
+                <button id="butHexEditor" type="button" class="btn" disabled="disabled">
+                  Hex Editor
+                </button>
+                <button id="butNVSEditor" type="button" class="btn" disabled="disabled">
+                  NVS Parser
+                </button>
+                <button id="butDetectFS" type="button" class="btn hidden">
+                  Detect FS and Open Manager
+                </button>
+                <button id="butOpenFSManager" type="button" class="btn btn-accent hidden">
+                  Open FS Manager
+                </button>
+              </div>
+              <div class="progress-bar hidden" id="partitionProgress"><div></div></div>
+              <div id="partitionList" class="hidden"></div>
+            </section>
+
+            <section class="card read-flash">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+                  </svg>
+                  <h2>Read flash</h2>
+                </div>
+              </div>
+              <div class="read-flash-inputs">
+                <label class="field">
+                  <span>Address</span>
+                  <span class="input-addon">
+                    <span class="addon">0x</span>
+                    <input id="readOffset" type="text" value="0" spellcheck="false" autocomplete="off" />
+                  </span>
+                </label>
+                <label class="field">
+                  <span>Size</span>
+                  <span class="input-addon">
+                    <span class="addon">0x</span>
+                    <input id="readSize" type="text" value="1000" spellcheck="false" autocomplete="off" />
+                  </span>
+                </label>
+                <button id="butReadFlash" type="button" class="btn btn-primary" disabled="disabled">
+                  Read Flash
+                </button>
+              </div>
+              <div class="progress-bar hidden" id="readProgress"><div></div></div>
+            </section>
+          </div>
+
+          <section id="littlefsManager" class="littlefs-manager card hidden">
+            <div class="card-head">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+                </svg>
+                <h3>Filesystem Manager</h3>
+              </div>
+              <div class="littlefs-controls">
+                <button id="butLittlefsRefresh" type="button" class="btn btn-sm">Refresh</button>
+                <button id="butLittlefsBackup" type="button" class="btn btn-sm">Backup Image</button>
+                <button id="butLittlefsWrite" type="button" class="btn btn-sm btn-primary">Write to Flash</button>
+                <button id="butLittlefsClose" type="button" class="btn btn-sm btn-ghost">Close</button>
               </div>
             </div>
-          </div>
-          <div class="littlefs-controls">
-            <button id="butLittlefsRefresh" type="button">
-              Refresh
-            </button>
-            <button id="butLittlefsBackup" type="button">
-              Backup Image
-            </button>
-            <button id="butLittlefsWrite" type="button">
-              Write to Flash
-            </button>
-            <button id="butLittlefsClose" type="button">
-              Close
-            </button>
-          </div>
-          <div class="littlefs-breadcrumb">
-            <button id="butLittlefsUp" type="button" disabled="disabled">
-              ↑ Up
-            </button>
-            <span id="littlefsBreadcrumb">/</span>
-          </div>
-          <div class="littlefs-file-upload">
-            <input type="file" id="littlefsFileInput" />
-            <button id="butLittlefsUpload" type="button" disabled="disabled">
-              Upload File
-            </button>
-            <button id="butLittlefsMkdir" type="button">
-              New Folder
-            </button>
-          </div>
-          <div class="littlefs-files">
-            <table id="littlefsFileTable" class="file-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Size</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="littlefsFileList">
-                <tr>
-                  <td colspan="4" class="empty-state">No files loaded</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            <div class="littlefs-info">
+              <div class="littlefs-partition-info">
+                <span class="muted">Partition</span>
+                <strong id="littlefsPartitionName">-</strong>
+                <span class="littlefs-size">(<span id="littlefsPartitionSize">-</span>)</span>
+              </div>
+              <div class="littlefs-usage">
+                <div class="usage-bar">
+                  <div id="littlefsUsageBar" class="usage-fill" style="width: 0%"></div>
+                </div>
+                <div class="usage-text">
+                  <span id="littlefsUsageText">Used: 0 B / 0 B (0%)</span>
+                  <span id="littlefsDiskVersion" class="disk-version"></span>
+                </div>
+              </div>
+            </div>
+            <div class="littlefs-toolbar">
+              <div class="littlefs-breadcrumb">
+                <button id="butLittlefsUp" type="button" class="btn btn-sm" disabled="disabled">↑ Up</button>
+                <span id="littlefsBreadcrumb">/</span>
+              </div>
+              <div class="littlefs-file-upload">
+                <input type="file" id="littlefsFileInput" />
+                <button id="butLittlefsUpload" type="button" class="btn btn-sm btn-primary" disabled="disabled">
+                  Upload File
+                </button>
+                <button id="butLittlefsMkdir" type="button" class="btn btn-sm">New Folder</button>
+              </div>
+            </div>
+            <div class="littlefs-files">
+              <table id="littlefsFileTable" class="file-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Size</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="littlefsFileList">
+                  <tr>
+                    <td colspan="4" class="empty-state">No files loaded</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
-        <div id="log"></div>
+
+        <section class="log-panel">
+          <div class="log-head">
+            <span class="log-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 17l6-5-6-5M12 19h8" />
+              </svg>
+              Log
+            </span>
+            <span class="log-controls">
+              <button id="butClear" type="button" class="btn btn-sm btn-ghost small-btn">Clear</button>
+            </span>
+          </div>
+          <div id="log"></div>
+        </section>
       </div>
     </main>
 
     <!-- ESP32-S2 Reconnect Modal -->
     <div id="esp32s2Modal" class="modal hidden">
-      <div class="modal-content">
-        <h2>ESP32-S2 has switched to USB CDC mode</h2>
+      <div
+        class="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="esp32s2ModalTitle"
+      >
+        <h2 id="esp32s2ModalTitle">ESP32-S2 has switched to USB CDC mode</h2>
         <p>Please click the button below to select the new serial port.</p>
-        <button id="butReconnectS2" type="button" class="modal-button">
+        <button id="butReconnectS2" type="button" class="btn btn-primary modal-button">
           Select New Port
         </button>
       </div>
@@ -497,24 +524,29 @@
 
     <!-- File Viewer Modal -->
     <div id="fileViewerModal" class="modal hidden">
-      <div class="modal-content file-viewer-content">
+      <div
+        class="modal-content file-viewer-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fileViewerTitle"
+      >
         <div class="file-viewer-header">
           <h2 id="fileViewerTitle">File Viewer</h2>
-          <button id="butCloseFileViewer" type="button" class="close-button">✕</button>
+          <button id="butCloseFileViewer" type="button" class="close-button" aria-label="Close">✕</button>
         </div>
         <div class="file-viewer-info">
           <span id="fileViewerPath"></span>
           <span id="fileViewerSize"></span>
         </div>
-        <div class="file-viewer-tabs">
-          <button id="tabText" class="tab-button active" type="button">Text</button>
-          <button id="tabHex" class="tab-button" type="button">Hex</button>
+        <div class="file-viewer-tabs" role="group" aria-label="View mode">
+          <button id="tabText" class="tab-button active" type="button" aria-pressed="true">Text</button>
+          <button id="tabHex" class="tab-button" type="button" aria-pressed="false">Hex</button>
         </div>
         <div id="fileViewerContent" class="file-viewer-body">
           <pre id="fileViewerText"></pre>
         </div>
         <div class="file-viewer-footer">
-          <button id="butDownloadFromViewer" type="button" class="modal-button">
+          <button id="butDownloadFromViewer" type="button" class="btn btn-primary modal-button">
             Download
           </button>
         </div>
