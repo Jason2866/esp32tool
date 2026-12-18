@@ -1,208 +1,87 @@
-.header {
-  background: #000;
-  color: #fff;
+/* Light theme: overrides the design tokens from style.css */
+:root {
+  color-scheme: light;
+
+  --bg: #f4f6fa;
+  --bg-elev: rgba(255, 255, 255, 0.85);
+  --surface: #ffffff;
+  --surface-2: #f3f5f9;
+  --surface-3: #e9edf3;
+  --border: #e1e6ee;
+  --border-strong: #cdd4df;
+  --text: #111827;
+  --text-muted: #556072;
+  --text-dim: #8a94a6;
+
+  --accent: #0284c7;
+  --accent-hover: #0ea5e9;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(2, 132, 199, 0.1);
+  --accent-ring: rgba(2, 132, 199, 0.35);
+
+  --success: #059669;
+  --success-soft: rgba(5, 150, 105, 0.1);
+  --danger: #dc2626;
+  --danger-hover: #ef4444;
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --warning: #d97706;
+  --warning-soft: rgba(217, 119, 6, 0.1);
+
+  --log-bg: #0f131a;
+  --log-text: #d3dae4;
+
+  --overlay: rgba(15, 23, 42, 0.45);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.2);
 }
 
 body {
+  background-image: none;
+}
+
+/* The log keeps a dark surface; give its header a matching tone */
+.log-head {
+  background: #151a23;
+  border-bottom-color: #232a37;
+}
+
+.log-title {
+  color: #8f99ab;
+}
+
+.log-panel {
+  border-color: #232a37;
+}
+
+.log-panel .btn-ghost {
+  color: #8f99ab;
+}
+
+@media (hover: hover) {
+  .log-panel .btn-ghost:hover:not(:disabled) {
+    color: #e6e9ef;
+    background: #202634;
+  }
+}
+
+.switch input:checked + .switch-track::after {
+  background: #fff;
+}
+
+.switch-track::after {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+}
+
+.switch-track {
+  background: #d5dbe5;
+  border-color: #c5cdd9;
+}
+
+/* Legacy control colors the terminal (serial console + Improv dialog)
+   was designed against in light mode. */
+:where(.console-container, .improv-overlay) :where(input, select, button) {
   background-color: #fff;
   color: #000;
-}
-
-input,
-select,
-button {
-  background-color: #fff;
-  color: #000;
-}
-
-.notSupported,
-.notSupported a {
-  background-color: red;
-  color: white;
-}
-
-.footer button {
-  border-color: #63338f;
-  background-color: #fff;
-  color: #63338f;
-}
-
-.footer button:hover {
-  background-color: #63338f;
-  color: #fff;
-}
-
-.remix button {
-  border-color: #333;
-  color: #333;
-}
-
-.remix button:hover {
-  background-color: #333;
-}
-
-.firmware {
-  border-color: #63338f;
-  color: #63338f;
-}
-
-.firmware:focus,
-.firmware:hover {
-  background-color: #63338f;
-  color: #fff;
-}
-
-.firmware:disabled {
-  background-color: #ddd;
-  color: #888;
-}
-
-.firmware:disabled:hover {
-  background-color: #ddd;
-}
-
-#commands button {
-  border-color: #333;
-  background-color: #fff;
-  color: #333;
-}
-
-#commands button:hover {
-  background-color: #333;
-  color: #fff;
-}
-
-#commands .buttons button {
-  border-color: #333;
-}
-
-#commands .buttons button:disabled,
-#commands .buttons button:disabled:hover {
-  border-color: #ccc;
-  background-color: #ddd;
-  color: #888;
-}
-
-#commands .buttons button:hover {
-  background-color: #333;
-  color: #fff;
-}
-
-.progress-bar {
-  border-color: #333;
-}
-
-/* LittleFS Manager Light Mode */
-.littlefs-manager {
-  background-color: rgba(113, 174, 30, 0.05);
-  border-color: #71ae1e;
-}
-
-.littlefs-info {
-  background-color: rgba(0, 0, 0, 0.03);
-}
-
-.littlefs-breadcrumb {
-  background-color: rgba(0, 0, 0, 0.03);
-}
-
-.littlefs-breadcrumb span {
-  color: #333;
-}
-
-.file-table {
-  background-color: #fff;
-  color: #000;
-}
-
-.file-table thead {
-  background-color: #f5f5f5;
-}
-
-.file-table th {
-  border-bottom-color: #ccc;
-}
-
-.file-table td {
-  border-bottom-color: #e0e0e0;
-}
-
-.file-table tbody tr:hover {
-  background-color: rgba(113, 174, 30, 0.1);
-}
-
-.littlefs-file-upload input[type="file"] {
-  background-color: white;
-  color: #333;
-  border-color: #ccc;
-}
-
-.partition-table-display th {
-  background-color: #f0f0f0;
-  color: #000;
-}
-
-.partition-table-display td {
-  border-color: #ccc;
-}
-
-.partition-table-display tr {
-  background-color: rgba(0, 0, 0, 0.02);
-  border-color: #ccc;
-}
-
-.partition-table-display td::before {
-  color: #666;
-}
-
-/* Upload cards light mode */
-@media (max-width: 768px) {
-  #commands .upload {
-    background-color: rgba(0, 0, 0, 0.02);
-    border-color: #ccc;
-  }
-
-  #commands .upload label:first-child {
-    color: #666;
-  }
-
-  #commands .partition-table {
-    background-color: rgba(0, 0, 0, 0.02);
-    border-color: #ccc;
-  }
-
-  /* Filesystem manager cards */
-  .littlefs-file-upload {
-    background-color: rgba(0, 0, 0, 0.02);
-    border-color: #ccc;
-  }
-
-  .file-table tr {
-    background-color: rgba(0, 0, 0, 0.02);
-    border-color: #ccc;
-  }
-
-  .file-table td::before {
-    color: #666;
-  }
-}
-
-.littlefs-fs-button {
-  background-color: #8ec641;
-  color: white;
-}
-
-.littlefs-fs-button:hover {
-  background-color: #71ae1e;
-}
-
-/* ESP8266 Info Box - Light Mode */
-.esp8266-info .info-box {
-  background-color: #f8f9fa;
-  border-color: #00a7e9;
-  color: #333;
-}
-
-.esp8266-info .info-box strong {
-  color: #00a7e9;
 }

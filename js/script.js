@@ -297,6 +297,10 @@ const butHexEditor = document.getElementById("butHexEditor");
 const hexeditorContainer = document.getElementById("hexeditor-container");
 const butNVSEditor = document.getElementById("butNVSEditor");
 const nvseditorContainer = document.getElementById("nvseditor-container");
+const headerEl = document.querySelector(".header");
+const butSettings = document.getElementById("butSettings");
+const connStatus = document.getElementById("connStatus");
+const connStatusText = document.getElementById("connStatusText");
 
 // NVS and partition table layout constants
 const PARTITION_TABLE_OFFSET = 0x8000;
@@ -525,6 +529,16 @@ document.addEventListener("DOMContentLoaded", () => {
     logMsg("Debug mode " + (v ? "enabled" : "disabled")),
   );
   bindCheckboxSetting(showLog, "showlog", () => updateLogVisibility());
+  if (butSettings && headerEl) {
+    butSettings.addEventListener("click", () => {
+      const open = headerEl.classList.toggle("settings-open");
+      butSettings.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  // Keep main content offset in sync with the (fixed) header height
+  if (headerEl && "ResizeObserver" in window) {
+    new ResizeObserver(() => updateMainPadding()).observe(headerEl);
+  }
   window.addEventListener("error", function (event) {
     console.log("Got an uncaught error: ", event.error);
   });
@@ -1576,6 +1590,7 @@ async function closeConsole() {
  */
 function updateLogVisibility() {
   const logControls = document.querySelector(".log-controls");
+  appDiv.classList.toggle("log-visible", showLog.checked);
 
   if (showLog.checked) {
     log.classList.remove("hidden");
@@ -1642,8 +1657,12 @@ function updateMainPadding() {
     }
 
     const headerHeight = header.offsetHeight;
-    // Add small buffer (10px) for better spacing
-    main.style.paddingTop = headerHeight + 10 + "px";
+    document.documentElement.style.setProperty(
+      "--header-h",
+      headerHeight + "px",
+    );
+    // Add a small buffer for better spacing
+    main.style.paddingTop = headerHeight + 16 + "px";
   });
 }
 
@@ -2806,6 +2825,26 @@ function toggleUIConnected(connected) {
     document.body.classList.remove("nvseditor-active");
   }
   butConnect.textContent = lbl;
+  updateConnectionStatus(connected);
+}
+
+/**
+ * @name updateConnectionStatus
+ * Update the connection status pill in the header
+ */
+function updateConnectionStatus(connected) {
+  document.body.classList.toggle("is-connected", connected);
+  if (!connStatus || !connStatusText) return;
+  connStatus.classList.toggle("is-connected", connected);
+  if (connected) {
+    const parts = [currentChipName || "Connected"];
+    if (currentMacAddr) parts.push(currentMacAddr);
+    connStatusText.textContent = parts.join(" · ");
+    connStatus.title = connStatusText.textContent;
+  } else {
+    connStatusText.textContent = "Not connected";
+    connStatus.title = "";
+  }
 }
 
 function loadAllSettings() {
@@ -2823,7 +2862,7 @@ function loadAllSettings() {
   // Load all saved settings or defaults
   autoscroll.checked = loadSetting("autoscroll", true);
   baudRateSelect.value = loadSetting("baudrate", 2000000);
-  darkMode.checked = loadSetting("darkmode", false);
+  darkMode.checked = loadSetting("darkmode", true);
   debugMode.checked = loadSetting("debugmode", false);
   showLog.checked = loadSetting("showlog", false);
   consoleSwitch.checked = loadSetting("console", false);
