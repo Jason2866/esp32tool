@@ -475,7 +475,11 @@ document.addEventListener("DOMContentLoaded", () => {
   butConnect.addEventListener("click", () => {
     clickConnect().catch(async (e) => {
       debugMsg("Connection error: " + e);
-      errorMsg(e.message || e);
+      if (isPortPickerCancel(e)) {
+        logMsg("No port selected.");
+      } else {
+        errorMsg(e.message || e);
+      }
       if (espStub) {
         await espStub.disconnect();
       }
@@ -810,8 +814,11 @@ function parseFlashSize(sizeStr) {
 /**
  * @name clickConnect
  * Click handler for the connect/disconnect button.
+ * @param {{noReset?: boolean}} [options] - noReset: the device already waits
+ *   in its bootloader, only sync with it (a reset would make a USB-OTG device
+ *   re-enumerate and boot into its firmware)
  */
-async function clickConnect() {
+async function clickConnect({ noReset = false } = {}) {
   console.log("[clickConnect] Function called");
 
   if (espStub) {
@@ -966,37 +973,29 @@ async function clickConnect() {
         debugMsg(`Port close error (ignored): ${closeErr.message}`);
       }
 
-      // Show modal dialog
-      const modal = document.getElementById("esp32s2Modal");
-      const reconnectBtn = document.getElementById("butReconnectS2");
-
-      const restoreFocus = showDialog(modal, reconnectBtn);
-
-      // Handle reconnect button click
-      const handleReconnect = async () => {
-        modal.classList.add("hidden");
-        restoreFocus();
-        reconnectBtn.removeEventListener("click", handleReconnect);
-
-        logMsg("Requesting new device selection...");
-
-        // Trigger port selection
-        try {
-          await clickConnect();
-          // Reset flag on successful connection
-          esp32s2ReconnectInProgress = false;
-        } catch (err) {
-          errorMsg("Failed to reconnect: " + err);
-          // Reset flag on error so user can try again
-          esp32s2ReconnectInProgress = false;
+      // Ask for the new port (dialog click = user gesture for the picker)
+      try {
+        const result = await promptForNewPort(
+          "ESP32-S2 has switched to USB CDC mode",
+          "Please click the button below to select the new serial port.",
+          async () => {
+            logMsg("Requesting new device selection...");
+            await clickConnect();
+          },
+        );
+        if (result.cancelled) {
+          logMsg("Reconnection cancelled. Click Connect to start again.");
         }
-      };
-      reconnectBtn.addEventListener("click", handleReconnect);
+      } catch (err) {
+        errorMsg("Failed to reconnect: " + (err.message || err));
+      } finally {
+        esp32s2ReconnectInProgress = false;
+      }
     });
   }
 
   try {
-    await esploader.initialize();
+    await esploader.initialize({ noReset });
   } catch (err) {
     // If ESP32-S2 reconnect is in progress (handled by event listener), suppress the error
     if (esp32s2ReconnectInProgress) {
@@ -1065,7 +1064,13 @@ async function clickConnect() {
   // Set the selected baud rate
   let baud = parseInt(baudRateSelect.value);
   if (baudRates.includes(baud) && esploader.chipName !== "ESP8266") {
-    await espStub.setBaudrate(baud);
+    if (consoleInstance) {
+      // Console is running: the firmware cannot take bootloader commands.
+      // The rate is applied when the console closes.
+      baudRateBeforeConsole = baud;
+    } else {
+      await espStub.setBaudrate(baud);
+    }
   }
 
   // Store disconnect handler so we can remove it later
@@ -1086,6 +1091,13 @@ async function changeBaudRate() {
   if (espStub) {
     let baud = parseInt(baudRateSelect.value);
     if (baudRates.includes(baud)) {
+      if (consoleInstance) {
+        // Console open: the firmware is running and cannot take bootloader
+        // commands. Apply the new rate when the console closes.
+        baudRateBeforeConsole = baud;
+        logMsg(`Baud rate ${baud} will be applied when the console closes.`);
+        return;
+      }
       await espStub.setBaudrate(baud);
     }
   }
@@ -1138,28 +1150,71 @@ function showDialog(modal, focusTarget) {
 
 /**
  * @name showS2Modal
- * Show the ESP32-S2 modal with given title/text and return a Promise
- * that resolves when the user clicks the reconnect button.
+ * Show the port reselection dialog with the given title/text.
+ * Resolves true when the user clicks "Select New Port", false on "Cancel".
  */
 function showS2Modal(title, text) {
   return new Promise((resolve) => {
     const modal = document.getElementById("esp32s2Modal");
     const reconnectBtn = document.getElementById("butReconnectS2");
+    const cancelBtn = document.getElementById("butCancelS2");
     const modalTitle = modal.querySelector("h2");
     const modalText = modal.querySelector("p");
     if (modalTitle) modalTitle.textContent = title;
     if (modalText) modalText.textContent = text;
     const restoreFocus = showDialog(modal, reconnectBtn);
-    reconnectBtn.addEventListener(
-      "click",
-      () => {
-        modal.classList.add("hidden");
-        restoreFocus();
-        resolve();
-      },
-      { once: true },
-    );
+    const finish = (result) => {
+      reconnectBtn.removeEventListener("click", onSelect);
+      if (cancelBtn) cancelBtn.removeEventListener("click", onCancel);
+      modal.classList.add("hidden");
+      restoreFocus();
+      resolve(result);
+    };
+    const onSelect = () => finish(true);
+    const onCancel = () => finish(false);
+    reconnectBtn.addEventListener("click", onSelect);
+    if (cancelBtn) cancelBtn.addEventListener("click", onCancel);
   });
+}
+
+/**
+ * @name isPortPickerCancel
+ * True when the user closed the browser's port picker without choosing a
+ * port (Web Serial and WebUSB both reject with NotFoundError).
+ */
+function isPortPickerCancel(err) {
+  return !!err && (err.name === "NotFoundError" || err.name === "AbortError");
+}
+
+/**
+ * @name promptForNewPort
+ * Ask the user to select the port of a device that came back with a new USB
+ * port. The dialog click provides the user gesture for the port picker and
+ * gives the device time to enumerate. If the picker is closed without a
+ * choice, the dialog is shown again with troubleshooting hints.
+ * @param {string} title - Dialog title
+ * @param {string} text - Dialog text
+ * @param {() => Promise<any>} pick - Opens the picker (and connects)
+ * @returns {Promise<{cancelled: boolean, value?: any}>}
+ */
+async function promptForNewPort(title, text, pick) {
+  let message = text;
+  for (;;) {
+    const proceed = await showS2Modal(title, message);
+    if (!proceed) {
+      return { cancelled: true };
+    }
+    try {
+      return { cancelled: false, value: await pick() };
+    } catch (err) {
+      if (!isPortPickerCancel(err)) throw err;
+      logMsg("No port selected.");
+      message =
+        "No port was selected. If your device is not listed, check that it " +
+        "is connected with a USB cable that supports data, wait a moment " +
+        "and try again.";
+    }
+  }
 }
 
 /**
@@ -1246,6 +1301,19 @@ async function initConsoleUI() {
   consoleInstance = new ESP32ToolConsole(espStub.port, consoleContainer, true);
   await consoleInstance.init();
 
+  // ESP32-S2 on its native USB (CDC): there is no way to reset the running
+  // firmware over USB without losing the port, so hide the Reset button.
+  const resetBtn = consoleContainer.querySelector("#console-reset-btn");
+  if (
+    resetBtn &&
+    espLoaderBeforeConsole &&
+    typeof espLoaderBeforeConsole.isConsoleResetSupported === "function" &&
+    !espLoaderBeforeConsole.isConsoleResetSupported()
+  ) {
+    resetBtn.hidden = true;
+    resetBtn.style.display = "none";
+  }
+
   // Listen for console reset events
   if (consoleResetHandler) {
     consoleContainer.removeEventListener("console-reset", consoleResetHandler);
@@ -1274,11 +1342,16 @@ async function initConsoleUI() {
 
           // Step 1: Select bootloader port for WDT reset
           const portLabel = isUsingWebUSB() ? "USB device" : "serial port";
-          await showS2Modal(
+          const bootloaderChoice = await promptForNewPort(
             "Select bootloader port",
             `Select the ${portLabel} (bootloader) to reset the device.`,
+            requestPort,
           );
-          const bootloaderPort = await requestPort();
+          if (bootloaderChoice.cancelled) {
+            logMsg("Device reset cancelled.");
+            return;
+          }
+          const bootloaderPort = bootloaderChoice.value;
 
           debugMsg("Syncing with bootloader and performing WDT reset...");
           await espLoaderBeforeConsole.syncAndWdtReset(bootloaderPort);
@@ -1292,11 +1365,16 @@ async function initConsoleUI() {
           await sleep(waitTime);
 
           // Step 2: Select firmware port for console
-          await showS2Modal(
+          const consoleChoice = await promptForNewPort(
             "Select console port",
             `Select the ${portLabel} (firmware) for console.`,
+            requestPort,
           );
-          const consolePort = await requestPort();
+          if (consoleChoice.cancelled) {
+            logMsg("Console port selection cancelled.");
+            return;
+          }
+          const consolePort = consoleChoice.value;
 
           await consolePort.open({ baudRate: 115200 });
           assignPort(consolePort);
@@ -1415,6 +1493,8 @@ async function clickConsole() {
             // After reset, the USB device re-enumerates and creates a NEW port
             // The old port is dead and will be garbage collected by the browser
             // We just need to clear our references to it
+            // (Do not forget() it: USB-Serial/JTAG devices come back with the
+            // same identity, and forgetting would revoke the new port too.)
             espStub.port = null;
             espStub.connected = false;
             espStub._writer = undefined;
@@ -1438,29 +1518,53 @@ async function clickConsole() {
             const isS2 = chipFamilyBeforeConsole === CHIP_FAMILY_ESP32S2;
             const needsModal = isS2 || isWebUSB;
 
-            if (needsModal) {
-              // ESP32-S2 (all platforms) or Android (all chips): Use modal for user gesture
-              // Wait for browser to process port closure and USB re-enumeration
-              await sleep(300);
-
-              const portLabel = isWebUSB ? "USB device" : "serial port";
-              await showS2Modal(
-                "Device has been reset to firmware mode",
-                `Please click the button below to select the ${portLabel} for console.`,
-              );
-            }
-
-            try {
-              const newPort = await requestPort();
-              await openConsolePortAndInit(newPort);
-            } catch (err) {
-              errorMsg(`Failed to open port for console: ${err.message}`);
+            const portLabel = isWebUSB ? "USB device" : "serial port";
+            const dialogTitle = "Device has been reset to firmware mode";
+            const dialogText = `Please click the button below to select the ${portLabel} for console.`;
+            const abortConsole = () => {
               consoleSwitch.checked = false;
               saveSetting("console", false);
               toggleUIConnected(false);
               espStub = undefined;
               espLoaderBeforeConsole = null;
               clearAllCachedData();
+            };
+
+            try {
+              let choice;
+              if (needsModal) {
+                // ESP32-S2 (all platforms) or Android (all chips): Use modal for user gesture
+                // Wait for browser to process port closure and USB re-enumeration
+                await sleep(300);
+                choice = await promptForNewPort(
+                  dialogTitle,
+                  dialogText,
+                  requestPort,
+                );
+              } else {
+                try {
+                  choice = { cancelled: false, value: await requestPort() };
+                } catch (err) {
+                  if (!isPortPickerCancel(err)) throw err;
+                  logMsg("No port selected.");
+                  // Offer the picker again from the dialog
+                  choice = await promptForNewPort(
+                    dialogTitle,
+                    dialogText,
+                    requestPort,
+                  );
+                }
+              }
+
+              if (choice.cancelled) {
+                logMsg("Console cancelled. Click Connect to reconnect.");
+                abortConsole();
+                return;
+              }
+              await openConsolePortAndInit(choice.value);
+            } catch (err) {
+              errorMsg(`Failed to open port for console: ${err.message}`);
+              abortConsole();
             }
 
             return;
@@ -1560,22 +1664,29 @@ async function closeConsole() {
         await espLoaderBeforeConsole.exitConsoleMode();
 
       if (needsManualReconnect) {
-        // Port has changed, need to select new port
-        // logMsg("Port changed - please select the new port");
+        // Port has changed (device restarted with a new USB port)
         toggleUIConnected(false);
         espStub = undefined;
 
-        // Wait a moment for port to stabilize
-        await sleep(1000);
-
-        // Trigger port selection
+        // Ask for the new port: the dialog click is a fresh user gesture and
+        // gives the device time to show up before the picker opens.
+        // exitConsoleMode() already reset the device into its bootloader:
+        // connect without another reset, or it would boot the firmware again.
         try {
-          await clickConnect();
+          const result = await promptForNewPort(
+            "Device restarted in bootloader mode",
+            "Please click the button below to select the bootloader port.",
+            () => clickConnect({ noReset: true }),
+          );
+          if (result.cancelled) {
+            logMsg("Reconnection cancelled. Click Connect to start again.");
+          }
+        } catch (err) {
+          errorMsg("Failed to reconnect: " + (err.message || err));
+        } finally {
           espLoaderBeforeConsole = null;
           baudRateBeforeConsole = null;
           chipFamilyBeforeConsole = null;
-        } catch (err) {
-          errorMsg("Failed to reconnect: " + err);
         }
       } else {
         // Other devices: reconnectToBootloader was called successfully
