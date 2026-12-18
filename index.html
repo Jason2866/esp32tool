@@ -221,7 +221,8 @@
               <li><span>3</span><div>Flash, read or explore</div></li>
             </ol>
             <p class="welcome-chips">
-              ESP32 · S2 · S3 · C2 · C3 · C5 · C6 · C61 · H2 · P4 · ESP8266
+              ESP32 · S2 · S3 · S31 · C2 · C3 · C5 · C6 · C61 · H2 · H21 · H4 · P4 ·
+              ESP8266
             </p>
           </section>
 
@@ -507,8 +508,13 @@
 
     <!-- ESP32-S2 Reconnect Modal -->
     <div id="esp32s2Modal" class="modal hidden">
-      <div class="modal-content" role="dialog" aria-modal="true">
-        <h2>ESP32-S2 has switched to USB CDC mode</h2>
+      <div
+        class="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="esp32s2ModalTitle"
+      >
+        <h2 id="esp32s2ModalTitle">ESP32-S2 has switched to USB CDC mode</h2>
         <p>Please click the button below to select the new serial port.</p>
         <button id="butReconnectS2" type="button" class="btn btn-primary modal-button">
           Select New Port
@@ -518,7 +524,12 @@
 
     <!-- File Viewer Modal -->
     <div id="fileViewerModal" class="modal hidden">
-      <div class="modal-content file-viewer-content" role="dialog" aria-modal="true">
+      <div
+        class="modal-content file-viewer-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fileViewerTitle"
+      >
         <div class="file-viewer-header">
           <h2 id="fileViewerTitle">File Viewer</h2>
           <button id="butCloseFileViewer" type="button" class="close-button" aria-label="Close">✕</button>
@@ -527,9 +538,9 @@
           <span id="fileViewerPath"></span>
           <span id="fileViewerSize"></span>
         </div>
-        <div class="file-viewer-tabs" role="tablist">
-          <button id="tabText" class="tab-button active" type="button">Text</button>
-          <button id="tabHex" class="tab-button" type="button">Hex</button>
+        <div class="file-viewer-tabs" role="group" aria-label="View mode">
+          <button id="tabText" class="tab-button active" type="button" aria-pressed="true">Text</button>
+          <button id="tabHex" class="tab-button" type="button" aria-pressed="false">Hex</button>
         </div>
         <div id="fileViewerContent" class="file-viewer-body">
           <pre id="fileViewerText"></pre>

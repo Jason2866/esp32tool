@@ -308,6 +308,7 @@ const PARTITION_TABLE_SIZE = 0x1000;
 
 let currentViewedFile = null;
 let currentViewedFileData = null;
+let restoreFileViewerFocus = null; // Restores focus when the file viewer closes
 
 // Mobile detection
 function isMobileDevice() {
@@ -969,11 +970,12 @@ async function clickConnect() {
       const modal = document.getElementById("esp32s2Modal");
       const reconnectBtn = document.getElementById("butReconnectS2");
 
-      modal.classList.remove("hidden");
+      const restoreFocus = showDialog(modal, reconnectBtn);
 
       // Handle reconnect button click
       const handleReconnect = async () => {
         modal.classList.add("hidden");
+        restoreFocus();
         reconnectBtn.removeEventListener("click", handleReconnect);
 
         logMsg("Requesting new device selection...");
@@ -1119,6 +1121,22 @@ async function requestPort() {
 }
 
 /**
+ * @name showDialog
+ * Show a modal dialog and move keyboard focus into it.
+ * Returns a function that puts focus back where it was before.
+ */
+function showDialog(modal, focusTarget) {
+  const previousFocus = document.activeElement;
+  modal.classList.remove("hidden");
+  focusTarget?.focus?.();
+  return () => {
+    if (previousFocus && document.contains(previousFocus)) {
+      previousFocus.focus?.();
+    }
+  };
+}
+
+/**
  * @name showS2Modal
  * Show the ESP32-S2 modal with given title/text and return a Promise
  * that resolves when the user clicks the reconnect button.
@@ -1131,11 +1149,12 @@ function showS2Modal(title, text) {
     const modalText = modal.querySelector("p");
     if (modalTitle) modalTitle.textContent = title;
     if (modalText) modalText.textContent = text;
-    modal.classList.remove("hidden");
+    const restoreFocus = showDialog(modal, reconnectBtn);
     reconnectBtn.addEventListener(
       "click",
       () => {
         modal.classList.add("hidden");
+        restoreFocus();
         resolve();
       },
       { once: true },
@@ -4183,7 +4202,7 @@ async function viewLittleFSFile(path) {
     switchViewerTab("text");
 
     // Show modal
-    fileViewerModal.classList.remove("hidden");
+    restoreFileViewerFocus = showDialog(fileViewerModal, butDownloadFromViewer);
 
     logMsg(`File "${filename}" loaded successfully`);
   } catch (e) {
@@ -4196,6 +4215,10 @@ async function viewLittleFSFile(path) {
  */
 function closeFileViewer() {
   fileViewerModal.classList.add("hidden");
+  if (restoreFileViewerFocus) {
+    restoreFileViewerFocus();
+    restoreFileViewerFocus = null;
+  }
   currentViewedFile = null;
   currentViewedFileData = null;
 }
@@ -4222,10 +4245,14 @@ function switchViewerTab(mode) {
   if (mode === "text") {
     tabText.classList.add("active");
     tabHex.classList.remove("active");
+    tabText.setAttribute("aria-pressed", "true");
+    tabHex.setAttribute("aria-pressed", "false");
     displayTextView(currentViewedFileData);
   } else {
     tabHex.classList.add("active");
     tabText.classList.remove("active");
+    tabHex.setAttribute("aria-pressed", "true");
+    tabText.setAttribute("aria-pressed", "false");
     displayHexView(currentViewedFileData);
   }
 }

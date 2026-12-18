@@ -15,7 +15,7 @@
   --border-strong: #313a4b;
   --text: #e6e9ef;
   --text-muted: #8f99ab;
-  --text-dim: #5f6a7d;
+  --text-dim: #7d889b;
 
   --accent: #38bdf8;
   --accent-hover: #67cdfa;
@@ -28,6 +28,7 @@
   --danger: #f87171;
   --danger-hover: #fb8f8f;
   --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-contrast: #1f0707; /* text on solid --danger */
   --warning: #fbbf24;
   --warning-soft: rgba(251, 191, 36, 0.12);
 
@@ -414,7 +415,7 @@ body.mobile-device .console-container {
 @media (hover: hover) {
   .btn-danger:hover:not(:disabled),
   #commands .btn-danger:hover:not(:disabled) {
-    color: #fff;
+    color: var(--danger-contrast);
     background: var(--danger);
     border-color: var(--danger);
   }
@@ -432,7 +433,7 @@ body.mobile-device .console-container {
 @media (hover: hover) {
   .btn-accent:hover:not(:disabled),
   #commands .btn-accent:hover:not(:disabled),
-  #commands .littlefs-fs-button:hover {
+  #commands .littlefs-fs-button:hover:not(:disabled) {
     color: var(--accent-contrast);
     background: var(--accent);
     border-color: var(--accent);
@@ -854,7 +855,7 @@ body.is-connected .btn-connect {
 
 @media (hover: hover) {
   body.is-connected .btn-connect:hover {
-    color: #fff;
+    color: var(--danger-contrast);
     background: var(--danger);
     border-color: var(--danger);
   }
@@ -1658,7 +1659,7 @@ body.is-connected .btn-connect {
 
 @media (hover: hover) {
   .littlefs-manager .file-actions .delete-btn:hover:not(:disabled) {
-    color: #fff;
+    color: var(--danger-contrast);
     background: var(--danger);
     border-color: var(--danger);
   }
@@ -2164,7 +2165,7 @@ pre.nvs-issue {
 
 .nvs-issue-delete:hover,
 .nvs-issue-delete:focus-visible {
-  color: #fff;
+  color: var(--danger-contrast);
   background: var(--danger);
   border-color: var(--danger);
 }
@@ -2750,7 +2751,7 @@ body.console-active .main {
 }
 
 .console-container .esp32tool-console-input::placeholder {
-  color: #5f6a7d;
+  color: #7d889b;
 }
 
 @media (pointer: coarse) {
@@ -2833,7 +2834,7 @@ body.console-active .main {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #5f6a7d;
+  color: #7d889b;
 }
 
 .improv-overlay .improv-info-grid {
@@ -3919,7 +3920,7 @@ body.nvseditor-active .main {
 }
 
 .hexeditor-toolbar button.danger:hover:not(:disabled) {
-  color: #fff;
+  color: #1f0707;
   background: #f87171;
   border-color: #f87171;
 }
@@ -4033,7 +4034,7 @@ body.nvseditor-active .main {
 
 .nvs-table thead th {
   background: #0f1219;
-  color: #5f6a7d;
+  color: #7d889b;
   font-size: 11px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -4063,6 +4064,7 @@ body.nvseditor-active .main {
 .nvs-btn-delete:hover {
   background: #f87171 !important;
   border-color: #f87171 !important;
+  color: #1f0707 !important;
 }
 
 .nvs-btn-edit:hover {
